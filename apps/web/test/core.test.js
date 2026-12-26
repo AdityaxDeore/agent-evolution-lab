@@ -41,4 +41,19 @@ for (const run of D.runs) {
 }
 ok(C.signed(0.0000001) === "\u00b10.000" && C.signed(-0.04172) === "\u22120.042" && C.signed(0.1) === "+0.100", "signed");
 ok(C.describeOp("budget:600->500").arg === "600 \u2192 500" && C.describeOp("add_tool:calc").kind === "add tool", "describeOp");
+// ablation + multi-seed data shape the panels rely on
+const M = D.multiseed;
+ok(M.n === D.runs.length && M.per_seed.length === M.n && M.generalized <= M.n, "multiseed counts");
+ok(Math.abs(M.held_gain.mean - M.per_seed.reduce((a, p) => a + p.held_gain, 0) / M.n) < 1e-5, "multiseed mean matches per-seed");
+ok(M.per_seed.every((p, i) => p.seed === D.runs[i].seed && Math.abs(p.held_gain - D.summary[i].held_gain) < 1e-9), "per-seed matches summary");
+for (const r of D.runs) {
+  const a = r.ablation;
+  ok(a.node === r.best && a.steps.length > 0, "ablation is for the winner");
+  ok(a.steps.every(s => ["reverted", "partial", "superseded", "inert"].includes(s.status)), "known statuses");
+  const k = Object.values(a.by_kind).reduce((x, v) => x + v.n, 0);
+  ok(k === a.steps.length, "by_kind covers every step");
+  const rows = C.kindRows(a.by_kind, "loss_held");
+  ok(rows.every((x, i) => !i || rows[i - 1].loss_held >= x.loss_held), "kindRows sorted");
+}
+ok(C.pct(5, 0, 10) === 50 && C.pct(1, 1, 1) === 50 && C.pct(10, 0, 10) === 100, "pct");
 console.log(`core.test.js: ${checks} checks passed`);

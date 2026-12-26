@@ -35,6 +35,27 @@ class Export(unittest.TestCase):
         self.assertEqual(render(a), render(b))
         self.assertEqual([s["seed"] for s in a["summary"]], [7, 3])
 
+    def test_panel_fields_present(self):
+        """The ablation + multi-seed panels read these keys; renaming one must fail here, not in the browser."""
+        d = build((7, 3))
+        for r in d["runs"]:
+            a = r["ablation"]
+            self.assertEqual(a["node"], r["best"])
+            for k in ("by_kind", "final_held", "sum_delta", "sum_loss_train", "steps"):
+                self.assertIn(k, a)
+            for s in a["steps"]:
+                for k in ("gen", "node", "op", "status", "loss_train", "loss_held"):
+                    self.assertIn(k, s)
+            self.assertEqual(sum(v["n"] for v in a["by_kind"].values()), len(a["steps"]))
+        m = d["multiseed"]
+        self.assertEqual(m["n"], 2)
+        self.assertEqual([p["seed"] for p in m["per_seed"]], [7, 3])
+        for k in ("mean", "sem", "std", "min", "max"):
+            self.assertIn(k, m["held_gain"])
+        for v in m["ablation_by_kind"].values():
+            for k in ("mean_loss_held", "n", "seeds"):
+                self.assertIn(k, v)
+
     def test_committed_data_is_fresh(self):
         """apps/web/data/runs.js must equal a regeneration; run `python3 -m evolab.export` if this fails."""
         self.assertEqual(DATA.read_text(), render(build(DEFAULT_SEEDS)))

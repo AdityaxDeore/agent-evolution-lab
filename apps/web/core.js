@@ -68,7 +68,19 @@
     return (v > 0 ? "+" : v < 0 ? "\u2212" : "\u00b1") + Math.abs(v).toFixed(d);
   }
 
-  const api = { index, chainTo, kindOf, attributionOf, stepsOf, nodeDelta, layout, describeOp, signed };
+  const STATUS = { reverted: "reverted", partial: "partly reverted", superseded: "overwritten later", inert: "no effect" };
+  function statusLabel(st) { return STATUS[st] || st; }
+
+  /** by_kind maps from ablation (per run or multi-seed) as rows, biggest held-out loss first. `key` is the held-out field. */
+  function kindRows(byKind, key) {
+    return Object.entries(byKind).map(([kind, v]) => Object.assign({ kind }, v))
+      .sort((a, b) => b[key] - a[key] || a.kind.localeCompare(b.kind));
+  }
+
+  /** Position of v inside [lo, hi] as 0..100 (for range strips). */
+  function pct(v, lo, hi) { return hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50; }
+
+  const api = { statusLabel, kindRows, pct, index, chainTo, kindOf, attributionOf, stepsOf, nodeDelta, layout, describeOp, signed };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.EvoCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

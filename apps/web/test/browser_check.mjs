@@ -68,9 +68,15 @@ try {
   const focused = await ev(`document.activeElement.dataset.id`);
   check(focused && focused !== "22", "arrow key moves tree focus to another team (" + focused + ")");
   await shot("desktop-selected.png");
+  // ablation + multi-seed panels
+  check(await ev(`document.querySelectorAll('#abl tbody tr').length`) === await ev(`EVOLAB_DATA.runs[0].ablation.steps.length`) && await ev(`document.querySelectorAll('#abl .a-row').length > 0`), "ablation table lists the winner's changes (seed 7, count from data)");
+  check((await ev(`document.querySelector('#multi .ms-stat').textContent`)).includes("5 / 5"), "multi-seed shows generalized 5 / 5");
+  check(await ev(`document.querySelectorAll('#multi .strip .dot').length`) === 5 && await ev(`document.querySelectorAll('#multi .strip .dot.cur').length`) === 1, "5 seed dots, one marked selected");
+  await ev(`document.querySelector('#abl').scrollIntoView()`); await sleep(150); await shot("desktop-ablation.png");
   // seed switch
   await ev(`document.querySelectorAll('.seed')[3].click()`);
   check(await ev(`document.querySelector('#seeds [aria-checked=true]').textContent`) === "seed 19", "switch to seed 19");
+  check(await ev(`document.querySelector('#abl-sum').textContent`).then((x) => x.startsWith("team ")) && await ev(`document.querySelector('#multi .dot.cur').title`).then((x) => x.startsWith("seed 19")), "panels follow the selected seed");
   // reduced motion
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await load(url + "#seed=7&gen=8");

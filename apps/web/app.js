@@ -30,7 +30,7 @@
     play: $("#play"), back: $("#back"), fwd: $("#fwd"), gen: $("#gen"), genLabel: $("#gen-label"), ticks: $("#ticks"),
     speed: $("#speed"), seeds: $("#seeds"), cost: $("#cost"), evals: $("#evals"), costGen: $("#cost-gen"),
     chart: $("#chart"), chartTable: $("#chart-table"), hold: $("#hold"), verdict: $("#verdict"),
-    tree: $("#tree"), insp: $("#insp"), follow: $("#follow"), attr: $("#attr"), seedTable: $("#seed-table"),
+    tree: $("#tree"), insp: $("#insp"), follow: $("#follow"), attr: $("#attr"), seedTable: $("#seed-table"), abl: $("#abl"), ablSum: $("#abl-sum"), multi: $("#multi"),
     live: $("#live"), foot: $("#foot-note"),
   };
 
@@ -308,6 +308,39 @@
     );
   }
 
+  /* ---------- ablation (selected run) + multi-seed ---------- */
+  const diverge = (v, mx) => { const w = (Math.abs(v) / mx) * 50; return h("div", { class: "diverge", "aria-hidden": "true" }, h("i", { class: cls(v), style: `width:${w}%;left:${v >= 0 ? 50 : 50 - w}%` })); };
+  function renderAbl() {
+    const a = run.ablation, kinds = C.kindRows(a.by_kind, "loss_held"), mx = Math.max(...kinds.map((k) => Math.abs(k.loss_held)), 1e-9);
+    el.ablSum.textContent = `team ${a.node} · held-out ${fmt(a.final_held)}`;
+    el.abl.replaceChildren(
+      h("div", { class: "h3", style: "margin-top:0", text: "Held-out fitness lost when the change is reverted" }),
+      ...kinds.map((k) => h("div", { class: "a-row" }, h("span", { text: k.kind.replace(/_/g, " ") + (k.n > 1 ? " ×" + k.n : "") }), diverge(k.loss_held, mx), h("span", { class: "num " + cls(k.loss_held), text: C.signed(k.loss_held) }))),
+      h("div", { class: "abl-wrap", tabindex: 0, role: "region", "aria-label": "Every change, reverted on its own" }, h("table", {},
+        h("thead", {}, h("tr", {}, ...["Gen", "Team", "Change", "Effect of reverting", "Train", "Held"].map((t, i) => h("th", { scope: "col", style: i === 2 || i === 3 ? "text-align:left" : null, text: t })))),
+        h("tbody", {}, ...a.steps.map((r) => h("tr", {}, h("td", { text: r.gen }), h("td", { text: r.node }),
+          h("td", { text: r.op.replace(/_/g, " ").replace("->", " → ") }), h("td", { class: "st-" + r.status, text: C.statusLabel(r.status) }),
+          h("td", { class: cls(r.loss_train), text: C.signed(r.loss_train) }), h("td", { class: cls(r.loss_held), text: C.signed(r.loss_held) })))))),
+      h("p", { class: "hint" }, `Each change is undone alone on the final team and everything else is kept. Positive = the team gets worse without it. Sequential gains sum to ${C.signed(a.sum_delta)}; ablation losses on train sum to ${C.signed(a.sum_loss_train)}. They differ because changes interact. Overwritten and no-effect changes cannot be reverted, so they show ±0.`));
+  }
+  function renderMulti() {
+    const m = D.multiseed, g = m.held_gain, gaps = m.per_seed.map((p) => p.held_gain), lo = Math.min(...gaps), hi = Math.max(...gaps);
+    const kinds = C.kindRows(m.ablation_by_kind, "mean_loss_held"), mx = Math.max(...kinds.map((k) => Math.abs(k.mean_loss_held)), 1e-9);
+    const pos = (v) => C.pct(v, lo, hi) * 0.96 + 2 + "%";
+    el.multi.replaceChildren(
+      h("div", { class: "ms-stat" },
+        h("div", {}, h("span", { class: "label", text: "Held-out gain, mean" }), h("output", { class: "num big pos", text: C.signed(g.mean) }), h("span", { class: "mini num", text: `± ${fmt(g.sem)} sem · sd ${fmt(g.std)}` })),
+        h("div", {}, h("span", { class: "label", text: "Generalized" }), h("output", { class: "num big", text: `${m.generalized} / ${m.n}` }), h("span", { class: "mini", text: `${m.n} seeds, ${m.generations} generations` }))),
+      h("div", { class: "strip", role: "img", "aria-label": `Held-out gain per seed, from ${fmt(lo)} to ${fmt(hi)}, mean ${fmt(g.mean)}` },
+        h("span", { class: "band", style: `left:${pos(lo)};width:calc(${pos(hi)} - ${pos(lo)})` }),
+        ...m.per_seed.map((p) => h("span", { class: "dot" + (p.seed === run.seed ? " cur" : ""), style: `left:${pos(p.held_gain)}`, title: `seed ${p.seed}: ${C.signed(p.held_gain)}` }))),
+      h("div", { class: "strip-l num" }, h("span", { text: C.signed(lo) }), h("span", { text: "per seed; amber = selected run" }), h("span", { text: C.signed(hi) })),
+      h("div", { class: "h3", text: "Mean held-out loss per change, by kind" }),
+      ...kinds.map((k) => h("div", { class: "a-row" }, h("span", { text: k.kind.replace(/_/g, " ") }), diverge(k.mean_loss_held, mx),
+        h("span", { class: "num " + cls(k.mean_loss_held), title: `${k.n} changes in ${k.seeds} seeds`, text: C.signed(k.mean_loss_held) }))),
+      h("p", { class: "hint", text: "Mean over every change of that kind on a winner's ancestry (hover a value for the count). Small counts are noisy: this is 5 runs of a toy scorer, not a benchmark." }));
+  }
+
   /* ---------- counter + render ---------- */
   function tweenCost(to) {
     cancelAnimationFrame(costRaf);
@@ -328,7 +361,7 @@
     el.evals.textContent = g.evals; el.costGen.textContent = "+" + int(st.gen ? g.cost - prev : g.cost);
     tweenCost(g.cost);
     el.back.disabled = st.gen === 0; el.fwd.disabled = st.gen === G;
-    renderChart(); renderTree(); renderInsp(); renderHold(); renderAttr(); renderSeedTable();
+    renderChart(); renderTree(); renderInsp(); renderHold(); renderAttr(); renderAbl(); renderMulti(); renderSeedTable();
     if (!(opts && opts.playing)) announce();
     const u = new URL(location.href); u.hash = `seed=${run.seed}&gen=${st.gen}`; history.replaceState(null, "", u);
   }

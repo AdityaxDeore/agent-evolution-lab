@@ -27,4 +27,4 @@ node apps/web/test/core.test.js                 # JS helpers vs Python-exported 
 node apps/web/test/browser_check.mjs http://127.0.0.1:8765/index.html /tmp/shots   # headless CDP: controls, a11y basics, 390px overflow, screenshots
 ```
 
-Generation scrubber + play, fitness chart (best/mean/baseline/cost per gen), lineage tree with the fitness change of every step on the selected ancestry, team cards, gain by kind of change, held-out vs baseline for the leader of any generation, and a running eval-cost counter. Deep link: `#seed=19&gen=4`.
+Generation scrubber + play, an ablation panel (revert each change on the winner, train + held-out loss) and a multi-seed panel (mean held-out gain, per-seed spread, mean loss by change kind), fitness chart (best/mean/baseline/cost per gen), lineage tree with the fitness change of every step on the selected ancestry, team cards, gain by kind of change, held-out vs baseline for the leader of any generation, and a running eval-cost counter. Deep link: `#seed=19&gen=4`.
