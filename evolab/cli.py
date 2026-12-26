@@ -2,6 +2,8 @@ from __future__ import annotations
 import argparse, json
 from .evolve import run, primary_chain, attribution, attribution_detail
 from .holdout import holdout_check
+from .ablation import ablate
+from .report import multiseed, render as render_multi
 
 
 def build_report(res) -> dict:
@@ -13,6 +15,7 @@ def build_report(res) -> dict:
         "lineage": [{"id": n.id, "gen": n.gen, "fitness": n.fitness, "steps": n.steps} for n in chain],
         "attribution_by_kind": attribution(res),
         "holdout": holdout_check(res),
+        "ablation": ablate(res),
     }
 
 
@@ -33,6 +36,16 @@ def render(r: dict) -> str:
           f"  evolved   train={h['evolved']['train_fitness']:.4f}  held={h['evolved']['held_fitness']:.4f}",
           f"  held gain {h['held_gain']:+.4f}  overfit gap {h['overfit_gap']:+.4f}  "
           f"generalizes={h['generalizes']}"]
+    ab = r["ablation"]
+    L += ["", "Ablation (revert one change from the final best; loss = fitness lost, train / held-out):"]
+    for x in ab["steps"]:
+        if x["status"] in ("inert", "superseded"):
+            L.append(f"  gen {x['gen']} {x['op']:<28} {x['status']}")
+        else:
+            L.append(f"  gen {x['gen']} {x['op']:<28} {x['loss_train']:+.4f} / {x['loss_held']:+.4f}"
+                     + ("  (partial: some edits superseded)" if x["status"] == "partial" else ""))
+    L.append(f"  sum of train losses {ab['sum_loss_train']:+.4f} vs sequential gain {ab['sum_delta']:+.4f}"
+             " (differ when changes interact)")
     return "\n".join(L)
 
 
@@ -42,7 +55,12 @@ def main(argv=None):
     p.add_argument("--pop", type=int, default=12)
     p.add_argument("--generations", type=int, default=8)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--seeds", help="comma list: multi-seed report (mean held-out gain + ablation by kind)")
     a = p.parse_args(argv)
+    if a.seeds:
+        m = multiseed(tuple(int(x) for x in a.seeds.split(",")), a.pop, a.generations)
+        print(json.dumps(m, indent=2) if a.json else render_multi(m))
+        return
     r = build_report(run(a.seed, a.pop, a.generations))
     print(json.dumps(r, indent=2) if a.json else render(r))
 

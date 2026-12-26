@@ -20,6 +20,7 @@ class Node:
     fitness: float
     parents: tuple = ()
     steps: list = field(default_factory=list)  # [{"op":..., "delta":...}]
+    trace: list = field(default_factory=list)  # genome after each step (parallel to steps); used by ablation
 
 
 def random_genome(rng: random.Random) -> Genome:
@@ -106,8 +107,8 @@ def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate
     ev = Evaluator(train if train is not None else make_suite(seed + 1000, 16, "train"))
     nodes, counter = {}, [0]
 
-    def new(g, gen, parents=(), steps=None):
-        n = Node(counter[0], g, gen, ev.evaluate(g).fitness, parents, steps or [])
+    def new(g, gen, parents=(), steps=None, trace=None):
+        n = Node(counter[0], g, gen, ev.evaluate(g).fitness, parents, steps or [], trace or [])
         nodes[n.id] = n
         counter[0] += 1
         return n
@@ -129,11 +130,12 @@ def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate
         while len(nxt) < pop:
             a, b = tourney(), tourney()
             primary = a if a.fitness >= b.fitness else b
-            g, cur, steps = primary.genome, primary.fitness, []
+            g, cur, steps, trace = primary.genome, primary.fitness, [], []
             if a.id != b.id:
                 g = crossover(primary.genome, (b if primary is a else a).genome, rng)
                 f = ev.evaluate(g).fitness
                 steps.append({"op": "crossover", "delta": f - cur})
+                trace.append(g)
                 cur = f
             if rng.random() < mut_rate or not steps:
                 for _ in range(rng.randint(1, max_muts)):
@@ -143,8 +145,9 @@ def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate
                     g = m[1]
                     f = ev.evaluate(g).fitness
                     steps.append({"op": m[0], "delta": f - cur})
+                    trace.append(g)
                     cur = f
-            nxt.append(new(g, gen, (a.id, b.id), steps))
+            nxt.append(new(g, gen, (a.id, b.id), steps, trace))
         popn = nxt
         log(gen)
     best = max(nodes.values(), key=lambda n: (n.fitness, -n.id))

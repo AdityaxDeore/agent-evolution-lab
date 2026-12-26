@@ -8,12 +8,13 @@ Backend thin slice: offline, zero API keys, Python 3.10+ stdlib only, fully dete
 python3 -m evolab                      # demo, seed 7
 python3 -m evolab --seed 3 --generations 12 --pop 16
 python3 -m evolab --json               # machine-readable report
+python3 -m evolab --seeds 7,3,11,19,42 # multi-seed: mean held-out gain + ablation loss by change kind
 python3 -m unittest discover -s tests  # core + export + web-core cross-check
 ```
 
 Demo output shows: per-generation best/mean fitness with cumulative eval cost, the best team, its ancestor chain with the fitness delta of every change, gain grouped by change kind, and the held-out comparison vs baseline.
 
-See `docs/PLAN.md` for design, limits, and next steps. The task scorer is a toy model, not an LLM; attribution is sequential-marginal (order dependent).
+See `docs/PLAN.md` for design, limits, and next steps. Each report also has an ablation section: every change on the winner's ancestry is reverted from the final best and the fitness loss is measured on train and held-out tasks (unlike sequential attribution, this is order independent; losses need not sum to the total gain when changes interact). The task scorer is a toy model, not an LLM; attribution is sequential-marginal (order dependent).
 
 ## Evolution Arena (web UI)
 

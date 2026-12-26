@@ -11,6 +11,8 @@ from .evolve import run, primary_chain, attribution
 from .evaluator import COST_WEIGHT
 from .genome import baseline
 from .holdout import holdout_check
+from .ablation import ablate
+from .report import multiseed
 
 DEFAULT_SEEDS = (7, 3, 11, 19, 42)
 R = 6
@@ -25,6 +27,16 @@ def _genome(g) -> dict:
     return {"steps": d["steps"], "budget": d["budget"],
             "roles": [{"name": r["name"], "specialty": r["specialty"],
                        "directives": list(r["directives"]), "tools": list(r["tools"])} for r in d["roles"]]}
+
+
+def _round(x):
+    if isinstance(x, float):
+        return _r(x)
+    if isinstance(x, dict):
+        return {k: _round(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_round(v) for v in x]
+    return x
 
 
 def _holdout(h: dict) -> dict:
@@ -57,7 +69,8 @@ def export_run(seed: int, pop: int = 12, generations: int = 8) -> dict:
             "evals": res.evaluator.evals, "best": res.best.id, "gens": gens, "nodes": nodes,
             "holdout": {str(k): v for k, v in holds.items()},
             "attribution_by_kind": {k: _r(v) for k, v in attribution(res).items()},
-            "chain": [n.id for n in primary_chain(res)]}
+            "chain": [n.id for n in primary_chain(res)],
+            "ablation": _round(ablate(res))}
 
 
 def build(seeds=DEFAULT_SEEDS, pop: int = 12, generations: int = 8) -> dict:
@@ -67,9 +80,9 @@ def build(seeds=DEFAULT_SEEDS, pop: int = 12, generations: int = 8) -> dict:
         h = r["holdout"][str(r["gens"][-1]["leader"])]
         summary.append({"seed": r["seed"], "best_fitness": r["gens"][-1]["best"], "total_cost": r["total_cost"],
                         "held_gain": h["held_gain"], "overfit_gap": h["overfit_gap"], "generalizes": h["generalizes"]})
-    return {"schema": 1, "scorer": "toy deterministic model, no LLM", "cost_weight": COST_WEIGHT,
+    return {"schema": 2, "scorer": "toy deterministic model, no LLM", "cost_weight": COST_WEIGHT,
             "suite": {"train": 16, "held": 24}, "baseline": _genome(baseline()),
-            "summary": summary, "runs": runs}
+            "summary": summary, "multiseed": _round(multiseed(seeds, pop, generations)), "runs": runs}
 
 
 def render(data: dict) -> str:
