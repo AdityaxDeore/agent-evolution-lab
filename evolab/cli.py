@@ -4,6 +4,7 @@ from .evolve import run, primary_chain, attribution, attribution_detail
 from .holdout import holdout_check
 from .ablation import ablate
 from .report import multiseed, render as render_multi
+from .scorers import load_scorer, ScorerError
 from .persist import save_run, load_run, compare_runs, render_compare
 
 
@@ -57,6 +58,8 @@ def main(argv=None):
     p.add_argument("--generations", type=int, default=8)
     p.add_argument("--json", action="store_true")
     p.add_argument("--seeds", help="comma list: multi-seed report (mean held-out gain + ablation by kind)")
+    p.add_argument("--scorer", default="toy", metavar="SPEC",
+                   help="'toy' (default) or path to a custom scorer file: FILE.py[:callable]. Executes that file's code.")
     p.add_argument("--save", metavar="FILE", help="also write the run report to FILE as JSON")
     p.add_argument("--compare", nargs=2, metavar=("A", "B"), help="compare two saved runs (B - A); no run is made")
     a = p.parse_args(argv)
@@ -64,12 +67,22 @@ def main(argv=None):
         c = compare_runs(load_run(a.compare[0]), load_run(a.compare[1]))
         print(json.dumps(c, indent=2) if a.json else render_compare(c))
         return
+    try:
+        scorer = load_scorer(a.scorer)
+    except ScorerError as e:
+        p.error(str(e))
     if a.seeds:
-        m = multiseed(tuple(int(x) for x in a.seeds.split(",")), a.pop, a.generations)
+        try:
+            m = multiseed(tuple(int(x) for x in a.seeds.split(",")), a.pop, a.generations, scorer)
+        except ScorerError as e:
+            p.error(str(e))
         print(json.dumps(m, indent=2) if a.json else render_multi(m))
         return
-    res = run(a.seed, a.pop, a.generations)
-    r = build_report(res)
+    try:
+        res = run(a.seed, a.pop, a.generations, scorer=scorer)
+        r = build_report(res)
+    except ScorerError as e:
+        p.error(str(e))
     if a.save:
         save_run(a.save, r, res.evaluator.scorer.name, a.pop, a.generations)
     print(json.dumps(r, indent=2) if a.json else render(r))

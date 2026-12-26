@@ -13,10 +13,10 @@ def _stats(xs) -> dict:
             "min": min(xs), "max": max(xs)}
 
 
-def multiseed(seeds, pop: int = 12, generations: int = 8) -> dict:
+def multiseed(seeds, pop: int = 12, generations: int = 8, scorer=None) -> dict:
     per, kinds = [], {}
     for s in seeds:
-        res = run(s, pop, generations)
+        res = run(s, pop, generations, scorer=scorer)
         h, ab = holdout_check(res), ablate(res)
         per.append({"seed": s, "held_gain": h["held_gain"], "overfit_gap": h["overfit_gap"],
                     "generalizes": h["generalizes"], "train_gain": ab["final_train"] - h["baseline"]["train_fitness"],
