@@ -102,9 +102,9 @@ class RunResult:
 
 
 def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate: float = 0.8,
-        elite: int = 2, max_muts: int = 3) -> RunResult:
+        elite: int = 2, max_muts: int = 3, scorer=None) -> RunResult:
     rng = random.Random(seed)
-    ev = Evaluator(train if train is not None else make_suite(seed + 1000, 16, "train"))
+    ev = Evaluator(train if train is not None else make_suite(seed + 1000, 16, "train"), scorer)
     nodes, counter = {}, [0]
 
     def new(g, gen, parents=(), steps=None, trace=None):

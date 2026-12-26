@@ -10,9 +10,9 @@ def holdout_check(res, seed: int = None, n: int = 24, node=None) -> dict:
     held = make_suite(seed, n, "held")
     train = res.evaluator.tasks
     b, e = baseline(), (node or res.best).genome
-    out = {}
+    sc, out = res.evaluator.scorer, {}
     for name, g in (("baseline", b), ("evolved", e)):
-        h, t = evaluate_once(g, held), evaluate_once(g, train)
+        h, t = evaluate_once(g, held, sc), evaluate_once(g, train, sc)
         out[name] = {"train_fitness": t.fitness, "held_fitness": h.fitness,
                      "held_score": h.score, "held_cost": h.cost}
     out["held_gain"] = out["evolved"]["held_fitness"] - out["baseline"]["held_fitness"]

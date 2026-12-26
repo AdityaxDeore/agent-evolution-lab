@@ -93,8 +93,8 @@ def ablate(res, node=None, held_seed: int = None, n_held: int = 24) -> dict:
     node = node or res.best
     train = res.evaluator.tasks
     held = make_suite(res.seed + 5000 if held_seed is None else held_seed, n_held, "held")
-    final = node.genome
-    f_tr, f_he = evaluate_once(final, train).fitness, evaluate_once(final, held).fitness
+    final, sc = node.genome, res.evaluator.scorer
+    f_tr, f_he = evaluate_once(final, train, sc).fitness, evaluate_once(final, held, sc).fitness
     rows = []
     chain = primary_chain(res, node)
     for ci, n in enumerate(chain):
@@ -108,8 +108,8 @@ def ablate(res, node=None, held_seed: int = None, n_held: int = 24) -> dict:
                 row.update(status="inert" if not edits else "superseded", loss_train=0.0, loss_held=0.0)
             else:
                 row.update(status="partial" if skip else "reverted",
-                           loss_train=f_tr - evaluate_once(g, train).fitness,
-                           loss_held=f_he - evaluate_once(g, held).fitness)
+                           loss_train=f_tr - evaluate_once(g, train, sc).fitness,
+                           loss_held=f_he - evaluate_once(g, held, sc).fitness)
             rows.append(row)
     by_kind = {}
     for r in rows:

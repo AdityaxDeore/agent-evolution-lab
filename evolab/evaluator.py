@@ -31,6 +31,26 @@ def score_task(g: Genome, task) -> tuple:
     return round(s, 6), cost
 
 
+class ToyScorer:
+    """Default scorer: the deterministic toy model above."""
+    name = "toy"
+
+    def __call__(self, g: Genome, task) -> tuple:
+        return score_task(g, task)
+
+
+class FnScorer:
+    """Wrap any callable (genome, task) -> (score, cost) as a named scorer."""
+    def __init__(self, fn, name: str):
+        self.fn, self.name = fn, name
+
+    def __call__(self, g: Genome, task) -> tuple:
+        return self.fn(g, task)
+
+
+TOY = ToyScorer()
+
+
 @dataclass
 class EvalResult:
     score: float
@@ -41,15 +61,16 @@ class EvalResult:
 
 class Evaluator:
     """Tracks cost spent: only cache misses are billed."""
-    def __init__(self, tasks):
+    def __init__(self, tasks, scorer=None):
         self.tasks, self.cache = tasks, {}
+        self.scorer = scorer or TOY  # any callable (genome, task) -> (score, cost) with a .name
         self.evals = 0
         self.total_cost = 0
 
     def evaluate(self, g: Genome) -> EvalResult:
         k = g.key()
         if k not in self.cache:
-            rows = tuple(score_task(g, t) for t in self.tasks)
+            rows = tuple(self.scorer(g, t) for t in self.tasks)
             sc = sum(r[0] for r in rows) / len(rows)
             co = sum(r[1] for r in rows) / len(rows)
             self.cache[k] = EvalResult(sc, co, sc - COST_WEIGHT * co, rows)
@@ -58,5 +79,5 @@ class Evaluator:
         return self.cache[k]
 
 
-def evaluate_once(g: Genome, tasks) -> EvalResult:
-    return Evaluator(tasks).evaluate(g)
+def evaluate_once(g: Genome, tasks, scorer=None) -> EvalResult:
+    return Evaluator(tasks, scorer).evaluate(g)
