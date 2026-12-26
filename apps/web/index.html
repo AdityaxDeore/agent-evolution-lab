@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolution Arena — agent teams, generation by generation</title>
+<meta name="description" content="Replay real evolution runs of agent teams: fitness per generation, the lineage tree, the gain from each change, and a held-out check against a hand-made baseline.">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0c0e'/%3E%3Cpath d='M7 23 14 15l4 4 7-10' fill='none' stroke='%235fd0a1' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#arena">Skip to the arena</a>
+
+<header class="top wrap">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <div>
+      <h1>Evolution Arena</h1>
+      <p class="lede">Agent teams compete, combine and mutate over generations. Replay a real run and see which change made a team better.</p>
+    </div>
+  </div>
+  <div class="counter" role="group" aria-label="Evaluation cost so far">
+    <span class="label">Eval cost</span>
+    <output id="cost" class="num big">0</output>
+    <span class="sub"><span id="evals">0</span> evals · <span id="cost-gen">+0</span> this generation</span>
+  </div>
+</header>
+
+<div class="bar" id="bar">
+  <div class="wrap bar-in">
+    <div class="transport" role="group" aria-label="Playback">
+      <button id="back" class="btn icon" type="button" aria-label="Previous generation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 5 8l5.5 5" /></svg></button>
+      <button id="play" class="btn primary" type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4.5 2.800v10.400L13 8z"/><path class="i-pause" d="M4.5 3v10M11.500 3v10"/></svg><span>Play</span></button>
+      <button id="fwd" class="btn icon" type="button" aria-label="Next generation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 11 8l-5.5 5" /></svg></button>
+    </div>
+    <div class="scrub">
+      <label for="gen" class="label">Generation <span class="num" id="gen-label">0 / 0</span></label>
+      <input id="gen" type="range" min="0" max="8" step="1" value="8" aria-describedby="gen-live">
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+    </div>
+    <div class="field">
+      <label for="speed" class="label">Speed</label>
+      <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    </div>
+    <div class="seeds" id="seeds" role="radiogroup" aria-label="Run (random seed)"></div>
+  </div>
+</div>
+
+<main id="arena" class="wrap grid" tabindex="-1">
+
+  <section class="card c-chart" aria-labelledby="h-chart">
+    <header class="card-h"><h2 id="h-chart">Fitness by generation</h2>
+      <ul class="legend" aria-hidden="true"><li><i class="k best"></i>Best</li><li><i class="k mean"></i>Mean</li><li><i class="k base"></i>Baseline</li><li><i class="k cost"></i>Cost per generation</li></ul>
+    </header>
+    <div class="chart-wrap"><svg id="chart" viewBox="0 0 640 270" role="img" aria-labelledby="h-chart chart-desc" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <p id="chart-desc" class="sr">Line chart of best and mean fitness for every generation of the selected run. Drag across it to scrub. The data table below has the same numbers.</p>
+    <details class="table-d"><summary>Data table</summary><div class="tscroll"><table id="chart-table"></table></div></details>
+  </section>
+
+  <section class="card c-hold" aria-labelledby="h-hold">
+    <header class="card-h"><h2 id="h-hold">Held-out check</h2><span id="verdict" class="verdict"></span></header>
+    <div id="hold"></div>
+  </section>
+
+  <section class="card c-tree" aria-labelledby="h-tree">
+    <header class="card-h"><h2 id="h-tree">Lineage tree</h2>
+      <ul class="legend" aria-hidden="true"><li><i class="k path"></i>Ancestry of selection</li><li><i class="k alive"></i>Alive this generation</li><li><i class="k dead"></i>Retired</li></ul>
+    </header>
+    <div class="tree-scroll" id="tree-scroll" tabindex="0" role="region" aria-label="Lineage tree, scrolls sideways on small screens">
+      <svg id="tree" role="listbox" aria-label="Teams by generation. Arrow keys move, Enter selects."></svg>
+    </div>
+    <p class="hint">Columns are generations. Fitter teams sit higher. Each node is a team; the amber path is the ancestry of the selected team and each number on it is the fitness change that step made.</p>
+  </section>
+
+  <section class="card c-insp" aria-labelledby="h-insp">
+    <header class="card-h"><h2 id="h-insp">Team</h2><button id="follow" class="btn small" type="button" hidden>Follow leader</button></header>
+    <div id="insp" aria-live="off"></div>
+  </section>
+
+  <section class="card c-attr" aria-labelledby="h-attr">
+    <header class="card-h"><h2 id="h-attr">What made it better</h2></header>
+    <div id="attr"></div>
+  </section>
+
+  <section class="card c-seeds" aria-labelledby="h-seeds">
+    <header class="card-h"><h2 id="h-seeds">All runs</h2></header>
+    <div class="tscroll"><table id="seed-table" class="seed-table"></table></div>
+    <p class="hint" id="foot-note"></p>
+  </section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>Data generated by <code>python3 -m evolab.export</code> from the engine in this repository. The scorer is a toy model, not an LLM, and attribution is sequential: a change’s delta depends on the order it was applied.</p>
+</footer>
+
+<div id="live" class="sr" aria-live="polite"></div>
+<script src="data/runs.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -96,6 +96,8 @@ class RunResult:
     history: list  # per generation: (gen, best fitness, mean fitness, cumulative cost)
     evaluator: Evaluator
     seed: int
+    pops: list = field(default_factory=list)          # per generation: ids of the live population
+    evals_by_gen: list = field(default_factory=list)  # per generation: cumulative real evals
 
 
 def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate: float = 0.8,
@@ -111,11 +113,13 @@ def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate
         return n
 
     popn = [new(random_genome(rng), 0) for _ in range(pop)]
-    history = []
+    history, pops, evals_by_gen = [], [], []
 
     def log(gen):
         fs = [n.fitness for n in popn]
         history.append((gen, max(fs), sum(fs) / len(fs), ev.total_cost))
+        pops.append([n.id for n in popn])
+        evals_by_gen.append(ev.evals)
     log(0)
     for gen in range(1, generations + 1):
         popn.sort(key=lambda n: (-n.fitness, n.id))
@@ -144,7 +148,7 @@ def run(seed: int = 7, pop: int = 12, generations: int = 8, train=None, mut_rate
         popn = nxt
         log(gen)
     best = max(nodes.values(), key=lambda n: (n.fitness, -n.id))
-    return RunResult(nodes, best, history, ev, seed)
+    return RunResult(nodes, best, history, ev, seed, pops, evals_by_gen)
 
 
 def primary_chain(res: RunResult, node: Node = None) -> list:

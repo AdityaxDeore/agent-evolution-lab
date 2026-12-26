@@ -5,11 +5,11 @@ from .genome import baseline
 from .tasks import make_suite
 
 
-def holdout_check(res, seed: int = None, n: int = 24) -> dict:
+def holdout_check(res, seed: int = None, n: int = 24, node=None) -> dict:
     seed = res.seed + 5000 if seed is None else seed
     held = make_suite(seed, n, "held")
     train = res.evaluator.tasks
-    b, e = baseline(), res.best.genome
+    b, e = baseline(), (node or res.best).genome
     out = {}
     for name, g in (("baseline", b), ("evolved", e)):
         h, t = evaluate_once(g, held), evaluate_once(g, train)
