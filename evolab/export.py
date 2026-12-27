@@ -15,6 +15,7 @@ from .ablation import ablate
 from .report import multiseed
 
 DEFAULT_SEEDS = (7, 3, 11, 19, 42)
+PROOF_SEEDS = DEFAULT_SEEDS + (1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18)  # 20 seeds for the interval; only DEFAULT_SEEDS are replayed
 R = 6
 
 
@@ -73,7 +74,7 @@ def export_run(seed: int, pop: int = 12, generations: int = 8) -> dict:
             "ablation": _round(ablate(res))}
 
 
-def build(seeds=DEFAULT_SEEDS, pop: int = 12, generations: int = 8) -> dict:
+def build(seeds=DEFAULT_SEEDS, pop: int = 12, generations: int = 8, proof_seeds=PROOF_SEEDS) -> dict:
     runs = [export_run(s, pop, generations) for s in seeds]
     summary = []
     for r in runs:
@@ -82,7 +83,7 @@ def build(seeds=DEFAULT_SEEDS, pop: int = 12, generations: int = 8) -> dict:
                         "held_gain": h["held_gain"], "overfit_gap": h["overfit_gap"], "generalizes": h["generalizes"]})
     return {"schema": 2, "scorer": "toy deterministic model, no LLM", "cost_weight": COST_WEIGHT,
             "suite": {"train": 16, "held": 24}, "baseline": _genome(baseline()),
-            "summary": summary, "multiseed": _round(multiseed(seeds, pop, generations)), "runs": runs}
+            "summary": summary, "multiseed": _round(multiseed(tuple(proof_seeds), pop, generations)), "runs": runs}
 
 
 def render(data: dict) -> str:

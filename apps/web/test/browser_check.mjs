@@ -70,18 +70,46 @@ try {
   await shot("desktop-selected.png");
   // ablation + multi-seed panels
   check(await ev(`document.querySelectorAll('#abl tbody tr').length`) === await ev(`EVOLAB_DATA.runs[0].ablation.steps.length`) && await ev(`document.querySelectorAll('#abl .a-row').length > 0`), "ablation table lists the winner's changes (seed 7, count from data)");
-  check((await ev(`document.querySelector('#multi .ms-stat').textContent`)).includes("5 / 5"), "multi-seed shows generalized 5 / 5");
-  check(await ev(`document.querySelectorAll('#multi .strip .dot').length`) === 5 && await ev(`document.querySelectorAll('#multi .strip .dot.cur').length`) === 1, "5 seed dots, one marked selected");
+  const nm = await ev(`EVOLAB_DATA.multiseed.n`), ng = await ev(`EVOLAB_DATA.multiseed.generalized`);
+  check((await ev(`document.querySelector('#multi .ms-stat').textContent`)).includes(`${ng} / ${nm}`), `multi-seed shows generalized ${ng} / ${nm} (from data)`);
+  check(await ev(`document.querySelectorAll('#multi .strip .dot').length`) === nm && await ev(`document.querySelectorAll('#multi .strip .dot.cur').length`) === 1, "one dot per seed, one marked selected");
   await ev(`document.querySelector('#abl').scrollIntoView()`); await sleep(150); await shot("desktop-ablation.png");
   // seed switch
   await ev(`document.querySelectorAll('.seed')[3].click()`);
   check(await ev(`document.querySelector('#seeds [aria-checked=true]').textContent`) === "seed 19", "switch to seed 19");
   check(await ev(`document.querySelector('#abl-sum').textContent`).then((x) => x.startsWith("team ")) && await ev(`document.querySelector('#multi .dot.cur').title`).then((x) => x.startsWith("seed 19")), "panels follow the selected seed");
+  // evidence section: interval headline, seed strip (keyboard), 3D stack
+  await load(url + "#seed=7&gen=3");
+  check((await ev(`document.querySelector('#ev-ci').textContent`)).includes("95% interval"), "evidence: interval headline present");
+  check(await ev(`document.querySelectorAll('#ev-strip .sdot').length`) === nm, "evidence: one dot per seed");
+  check(await ev(`document.querySelectorAll('#ev-strip .sdot[tabindex="0"]').length`) === 1, "evidence: roving tabindex, one tab stop");
+  check(await ev(`document.querySelectorAll('#stack .layer').length`) === 9 && await ev(`document.querySelectorAll('#stack .layer.on').length`) === 1, "evidence: 9 layers, one active");
+  check(await ev(`document.querySelector('#stack .layer.on').dataset.gen`) === "3", "evidence: active layer follows generation");
+  await ev(`document.querySelector('#stack .layer[data-gen="6"]').click()`);
+  check(await ev(`document.querySelector('#gen').value`) === "6", "evidence: clicking a layer sets the generation");
+  await ev(`document.querySelector('#ev-strip .sdot[tabindex="0"]').focus()`);
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  check(await ev(`document.activeElement.dataset.seed`) === String(await ev(`EVOLAB_DATA.multiseed.per_seed[1].seed`)), "evidence: arrow key moves seed focus");
+  check((await ev(`document.querySelector('#ev-pick').textContent`)).includes("seed "), "evidence: readout announces the focused seed");
+  await ev(`document.querySelector('#ev-strip .sdot[data-seed="3"]').click()`);
+  check(await ev(`document.querySelector('.seed[aria-checked="true"]').textContent`) === "seed 3", "evidence: clicking a replayed seed opens that run");
+  await ev(`document.querySelector('#stage').scrollIntoView({block:'start'})`); await sleep(250);
+  const sp1 = await ev(`getComputedStyle(document.querySelector('#stage')).getPropertyValue('--spread')`);
+  await ev(`window.scrollBy(0, 220)`); await sleep(250);
+  const sp2 = await ev(`getComputedStyle(document.querySelector('#stage')).getPropertyValue('--spread')`);
+  check(sp1 !== sp2, `evidence: scroll changes the stack spread (${sp1.trim()} -> ${sp2.trim()})`);
+  await ev(`window.scrollTo(0,0)`); await sleep(150); await shot("evidence-top.png");
   // reduced motion
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await load(url + "#seed=7&gen=8");
   check(await ev(`document.querySelector('#cost').textContent`) === "270,212", "reduced motion: counter jumps straight to value");
   check(await ev(`getComputedStyle(document.querySelector('.fill')).transitionDuration`) === "0s", "reduced motion: transitions off");
+  await load(url + "#seed=7&gen=3");
+  await ev(`document.querySelector('#stage').scrollIntoView()`); await sleep(150);
+  const r1 = await ev(`getComputedStyle(document.querySelector('#stage')).getPropertyValue('--spread')`);
+  await ev(`window.scrollBy(0, 200)`); await sleep(200);
+  check(r1 === await ev(`getComputedStyle(document.querySelector('#stage')).getPropertyValue('--spread')`), "reduced motion: stack does not move with scroll");
+  check(await ev(`getComputedStyle(document.querySelector('.layer')).transitionDuration`) === "0s", "reduced motion: layer transitions off");
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   // tablet + phone
   for (const [w, h, n] of [[820, 1180, "tablet"], [390, 844, "mobile"]]) {

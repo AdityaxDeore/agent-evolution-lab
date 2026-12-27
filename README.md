@@ -29,7 +29,7 @@ python3 -m evolab.export                  # regenerate apps/web/data/runs.js (co
 python3 -m http.server -d apps/web 8765   # open http://127.0.0.1:8765/  (file:// also works)
 ```
 
-Generation scrubber + play, fitness chart (best/mean/baseline/cost), lineage tree with the fitness change per step, team cards, gain by change kind, ablation panel, multi-seed panel, held-out vs baseline for any generation's leader, running eval cost. Deep link: `#seed=19&gen=4`.
+Evidence section first (held-out gain with its 95% interval, a 20-seed strip you can arrow through, a CSS-3D generation stack that fans with scroll and tilts with the pointer; flat and static under reduced motion). Then: generation scrubber + play, fitness chart (best/mean/baseline/cost), lineage tree with the fitness change per step, team cards, gain by change kind, ablation panel, multi-seed panel, held-out vs baseline for any generation's leader, running eval cost. Deep link: `#seed=19&gen=4`.
 
 ## Architecture
 
@@ -50,8 +50,8 @@ Design notes and next steps: `docs/PLAN.md`.
 ## Tests
 
 ```
-python3 -m unittest discover -s tests   # 40 tests, ~1s: core, ablation, persist, scorers, export freshness
-node apps/web/test/core.test.js         # JS helpers vs Python-exported truth (246 checks)
+python3 -m unittest discover -s tests   # 43 tests, ~1s: core, ablation, persist, scorers, export freshness
+node apps/web/test/core.test.js         # JS helpers vs Python-exported truth (247 checks)
 node apps/web/test/browser_check.mjs http://127.0.0.1:8765/index.html /tmp/shots   # headless CDP check: controls, a11y basics, 390px overflow, screenshots (needs a local Chromium and the server above)
 ```
 
@@ -62,4 +62,4 @@ There are no audio or other slow tests in this repo; the whole suite runs in abo
 - The scorer is a hand-written model of "specialist + right tool + right directive + enough steps + review for hard tasks". Results show the machinery works, not that real agent teams behave this way.
 - Sequential attribution is order dependent and follows one ancestry (the fitter parent). Ablation is order independent, but losses need not sum to the total gain when changes interact.
 - A custom scorer is plain Python executed in-process; there is no sandbox. No LLM backend is included.
-- Multi-seed means use 5 seeds with no confidence intervals yet.
+- Multi-seed gain is a mean over 20 seeds with a seeded percentile-bootstrap 95% interval of that mean. It describes seed-to-seed variation of the toy scorer, not real-agent behaviour; the replay itself shows 5 of the 20 runs.

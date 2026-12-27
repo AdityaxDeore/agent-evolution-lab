@@ -32,6 +32,8 @@
     chart: $("#chart"), chartTable: $("#chart-table"), hold: $("#hold"), verdict: $("#verdict"),
     tree: $("#tree"), insp: $("#insp"), follow: $("#follow"), attr: $("#attr"), seedTable: $("#seed-table"), abl: $("#abl"), ablSum: $("#abl-sum"), multi: $("#multi"),
     live: $("#live"), foot: $("#foot-note"),
+    evGain: $("#ev-gain"), evCi: $("#ev-ci"), evLine: $("#ev-line"), evStrip: $("#ev-strip"), evLo: $("#ev-lo"), evHi: $("#ev-hi"), evPick: $("#ev-pick"),
+    stage: $("#stage"), stack: $("#stack"), evidence: $("#evidence"),
   };
 
   /* ---------- state helpers ---------- */
@@ -338,7 +340,72 @@
       h("div", { class: "h3", text: "Mean held-out loss per change, by kind" }),
       ...kinds.map((k) => h("div", { class: "a-row" }, h("span", { text: k.kind.replace(/_/g, " ") }), diverge(k.mean_loss_held, mx),
         h("span", { class: "num " + cls(k.mean_loss_held), title: `${k.n} changes in ${k.seeds} seeds`, text: C.signed(k.mean_loss_held) }))),
-      h("p", { class: "hint", text: "Mean over every change of that kind on a winner's ancestry (hover a value for the count). Small counts are noisy: this is 5 runs of a toy scorer, not a benchmark." }));
+      h("p", { class: "hint", text: `Mean over every change of that kind on a winner's ancestry (hover a value for the count). Small counts are noisy: this is ${m.n} runs of a toy scorer, not a benchmark.` }));
+  }
+
+  /* ---------- evidence: interval headline, seed strip, 3D generation stack ---------- */
+  function buildEvidence() {
+    const m = D.multiseed, g = m.held_gain, hasRun = (seed) => D.runs.findIndex((r) => r.seed === seed);
+    const gaps = m.per_seed.map((p) => p.held_gain), lo = Math.min(0, ...gaps), hi = Math.max(...gaps);
+    const pos = (v) => C.pct(v, lo, hi) * 0.96 + 2 + "%";
+    el.evGain.textContent = C.signed(g.mean);
+    el.evCi.textContent = `95% interval ${C.signed(g.ci_lo)} to ${C.signed(g.ci_hi)}`;
+    el.evLine.textContent = `${m.generalized} of ${m.n} seeds beat the baseline on held-out tasks. Mean over ${m.n} independent evolution runs; the interval is a seeded bootstrap of that mean. The scorer is a toy model, so this tests the machinery, not real agents.`;
+    el.evLo.textContent = C.signed(lo); el.evHi.textContent = C.signed(hi);
+    const dots = m.per_seed.map((p, i) => {
+      const ri = hasRun(p.seed);
+      const b = h("button", { type: "button", class: "sdot", "data-seed": p.seed, "data-held": String(ri >= 0), tabindex: i ? -1 : 0, style: `left:${pos(p.held_gain)}`,
+        "aria-label": `Seed ${p.seed}, held-out gain ${C.signed(p.held_gain)}${p.generalizes ? "" : ", did not generalize"}${ri >= 0 ? ", open this run" : ", not replayed here"}` });
+      return b;
+    });
+    el.evStrip.replaceChildren(
+      h("span", { class: "ci", style: `left:${pos(g.ci_lo)};width:calc(${pos(g.ci_hi)} - ${pos(g.ci_lo)})` }),
+      h("span", { class: "zero", style: `left:${pos(0)}` }),
+      h("span", { class: "mean", style: `left:${pos(g.mean)}` }), ...dots);
+    const say = (b) => { const p = m.per_seed.find((q) => q.seed === +b.dataset.seed); el.evPick.textContent = `seed ${p.seed}  ${C.signed(p.held_gain)}  ${p.generalizes ? "generalizes" : "does not generalize"}  ${b.dataset.held === "true" ? "· click to open run" : "· summary only"}`; };
+    el.evStrip.addEventListener("pointerover", (e) => { const b = e.target.closest(".sdot"); if (b) say(b); });
+    el.evStrip.addEventListener("focusin", (e) => { const b = e.target.closest(".sdot"); if (b) say(b); });
+    el.evStrip.addEventListener("click", (e) => {
+      const b = e.target.closest(".sdot"); if (!b) return; say(b);
+      const ri = hasRun(+b.dataset.seed); if (ri >= 0) { stop(); setRun(ri); render(); }
+    });
+    el.evStrip.addEventListener("keydown", (e) => {
+      const i = dots.indexOf(e.target), d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (i < 0 || (d == null && e.key !== "Home" && e.key !== "End")) return;
+      e.preventDefault();
+      const j = e.key === "Home" ? 0 : e.key === "End" ? dots.length - 1 : Math.max(0, Math.min(dots.length - 1, i + d));
+      dots[i].tabIndex = -1; dots[j].tabIndex = 0; dots[j].focus();
+    });
+    /* stack: one layer per generation. Motion is opt-in per frame and only while on screen. */
+    el.stack.addEventListener("click", (e) => { const l = e.target.closest(".layer"); if (l) { stop(); setGen(+l.dataset.gen); } });
+    let spread = reduce.matches ? 0.55 : 0.15, raf = 0, visible = false;
+    const apply = () => { raf = 0; el.stage.style.setProperty("--spread", spread.toFixed(3)); };
+    const onScroll = () => {
+      if (!visible || reduce.matches || raf) return;
+      raf = requestAnimationFrame(() => { const r = el.stage.getBoundingClientRect(); const off = Math.abs(r.top + r.height / 2 - innerHeight / 2) / innerHeight; spread = Math.max(0.1, Math.min(1, 1.1 - off * 1.6)); apply(); });
+    };
+    apply();
+    if (!reduce.matches) {
+      new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible) onScroll(); }).observe(el.stage);
+      addEventListener("scroll", onScroll, { passive: true });
+      el.stage.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "touch") return;
+        const r = el.stage.getBoundingClientRect();
+        el.stage.style.setProperty("--rx", (((e.clientY - r.top) / r.height - 0.5) * -10).toFixed(2) + "deg");
+        el.stage.style.setProperty("--ry", (((e.clientX - r.left) / r.width - 0.5) * 14).toFixed(2) + "deg");
+      });
+      el.stage.addEventListener("pointerleave", () => { el.stage.style.setProperty("--rx", "0deg"); el.stage.style.setProperty("--ry", "0deg"); });
+    }
+  }
+  function renderEvidence() {
+    const gens = run.gens, mx = Math.max(...gens.map((g) => g.best), 1e-9), n = gens.length;
+    if (el.stack.childElementCount !== n || el.stack.dataset.seed !== String(run.seed)) {
+      el.stack.dataset.seed = run.seed;
+      el.stack.replaceChildren(...gens.map((g) => h("div", { class: "layer", "data-gen": g.gen, style: `--i:${g.gen};--k:${n - 1};--w:${(g.best / mx).toFixed(3)}` },
+        h("span", { class: "lg num", text: "G" + g.gen }), h("i", { class: "lf" }), h("span", { class: "lv num", text: fmt(g.best) }))));
+    }
+    el.stack.querySelectorAll(".layer").forEach((l) => { const g = +l.dataset.gen; l.classList.toggle("on", g === st.gen); l.classList.toggle("past", g < st.gen); });
+    el.evStrip.querySelectorAll(".sdot").forEach((b) => b.classList.toggle("cur", +b.dataset.seed === run.seed));
   }
 
   /* ---------- counter + render ---------- */
@@ -361,13 +428,13 @@
     el.evals.textContent = g.evals; el.costGen.textContent = "+" + int(st.gen ? g.cost - prev : g.cost);
     tweenCost(g.cost);
     el.back.disabled = st.gen === 0; el.fwd.disabled = st.gen === G;
-    renderChart(); renderTree(); renderInsp(); renderHold(); renderAttr(); renderAbl(); renderMulti(); renderSeedTable();
+    renderChart(); renderTree(); renderInsp(); renderHold(); renderAttr(); renderAbl(); renderMulti(); renderSeedTable(); renderEvidence();
     if (!(opts && opts.playing)) announce();
     const u = new URL(location.href); u.hash = `seed=${run.seed}&gen=${st.gen}`; history.replaceState(null, "", u);
   }
 
   /* ---------- wire up ---------- */
-  buildSeeds();
+  buildSeeds(); buildEvidence();
   el.play.addEventListener("click", () => (st.playing ? stop() : play()));
   el.back.addEventListener("click", () => { stop(); setGen(st.gen - 1); });
   el.fwd.addEventListener("click", () => { stop(); setGen(st.gen + 1); });

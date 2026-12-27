@@ -2,7 +2,7 @@ import json, unittest
 from evolab.evolve import run, primary_chain
 from evolab.evaluator import evaluate_once
 from evolab.ablation import diff, revert, ablate
-from evolab.report import multiseed
+from evolab.report import multiseed, bootstrap_ci
 
 
 class Ablation(unittest.TestCase):
@@ -50,6 +50,28 @@ class Ablation(unittest.TestCase):
         self.assertEqual(m["generalized"], sum(p["generalizes"] for p in m["per_seed"]))
         self.assertEqual(multiseed((7, 3), 12, 8), m)
         json.dumps(m)
+
+
+class BootstrapCI(unittest.TestCase):
+    def test_deterministic_and_brackets_mean(self):
+        xs = [0.21, 0.30, 0.25, 0.18, 0.33, 0.27, 0.22, 0.29]
+        lo, hi = bootstrap_ci(xs)
+        self.assertEqual((lo, hi), bootstrap_ci(xs))
+        self.assertLess(lo, sum(xs) / len(xs))
+        self.assertGreater(hi, sum(xs) / len(xs))
+        self.assertGreaterEqual(lo, min(xs))
+        self.assertLessEqual(hi, max(xs))
+
+    def test_degenerate_inputs(self):
+        for v in bootstrap_ci([0.4, 0.4, 0.4]):
+            self.assertAlmostEqual(v, 0.4)
+        self.assertEqual(bootstrap_ci([0.5]), (0.5, 0.5))
+
+    def test_more_data_tightens(self):
+        few = [0.1, 0.3, 0.2, 0.4]
+        lo1, hi1 = bootstrap_ci(few)
+        lo2, hi2 = bootstrap_ci(few * 6)
+        self.assertLess(hi2 - lo2, hi1 - lo1)
 
 
 if __name__ == "__main__":

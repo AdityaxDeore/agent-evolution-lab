@@ -43,9 +43,10 @@ ok(C.signed(0.0000001) === "\u00b10.000" && C.signed(-0.04172) === "\u22120.042"
 ok(C.describeOp("budget:600->500").arg === "600 \u2192 500" && C.describeOp("add_tool:calc").kind === "add tool", "describeOp");
 // ablation + multi-seed data shape the panels rely on
 const M = D.multiseed;
-ok(M.n === D.runs.length && M.per_seed.length === M.n && M.generalized <= M.n, "multiseed counts");
+ok(M.n >= D.runs.length && M.per_seed.length === M.n && M.generalized <= M.n, "multiseed counts");
+ok(M.held_gain.ci_lo <= M.held_gain.mean && M.held_gain.mean <= M.held_gain.ci_hi, "interval brackets the mean");
 ok(Math.abs(M.held_gain.mean - M.per_seed.reduce((a, p) => a + p.held_gain, 0) / M.n) < 1e-5, "multiseed mean matches per-seed");
-ok(M.per_seed.every((p, i) => p.seed === D.runs[i].seed && Math.abs(p.held_gain - D.summary[i].held_gain) < 1e-9), "per-seed matches summary");
+ok(D.runs.every((r, i) => M.per_seed[i].seed === r.seed && Math.abs(M.per_seed[i].held_gain - D.summary[i].held_gain) < 1e-9), "per-seed matches summary");
 for (const r of D.runs) {
   const a = r.ablation;
   ok(a.node === r.best && a.steps.length > 0, "ablation is for the winner");

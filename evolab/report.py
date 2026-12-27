@@ -1,16 +1,29 @@
 """Multi-seed report: mean held-out gain over baseline + ablation losses by kind of change."""
 from __future__ import annotations
+import random
 import statistics as st
 from .evolve import run
 from .holdout import holdout_check
 from .ablation import ablate
 
 
+def bootstrap_ci(xs, level: float = 0.95, resamples: int = 4000, seed: int = 0) -> tuple:
+    """Percentile bootstrap interval for the mean. Own seeded RNG: same data -> same interval."""
+    xs = list(xs)
+    if len(xs) < 2:
+        return (xs[0], xs[0]) if xs else (0.0, 0.0)
+    rng, n = random.Random(seed), len(xs)
+    means = sorted(sum(xs[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
+    a = (1 - level) / 2
+    return means[int(a * resamples)], means[min(resamples - 1, int((1 - a) * resamples))]
+
+
 def _stats(xs) -> dict:
     n = len(xs)
     sd = st.stdev(xs) if n > 1 else 0.0
+    lo, hi = bootstrap_ci(xs)
     return {"mean": st.fmean(xs), "std": sd, "sem": sd / n ** 0.5 if n > 1 else 0.0,
-            "min": min(xs), "max": max(xs)}
+            "min": min(xs), "max": max(xs), "ci_lo": lo, "ci_hi": hi}
 
 
 def multiseed(seeds, pop: int = 12, generations: int = 8, scorer=None) -> dict:
@@ -39,6 +52,7 @@ def render(m: dict) -> str:
          "seed  held_gain  overfit_gap  generalizes"]
     L += [f"{p['seed']:>4}  {p['held_gain']:+.4f}    {p['overfit_gap']:+.4f}      {p['generalizes']}" for p in m["per_seed"]]
     L += ["", f"held-out gain over baseline: mean {g['mean']:+.4f}  std {g['std']:.4f}  sem {g['sem']:.4f}  "
+              f"95% CI [{g['ci_lo']:+.4f}, {g['ci_hi']:+.4f}]  "
               f"range [{g['min']:+.4f}, {g['max']:+.4f}]  (n={m['n']})",
           f"generalized on {m['generalized']}/{m['n']} seeds; mean overfit gap {m['overfit_gap']['mean']:+.4f}", "",
           "Ablation: fitness lost when one change is reverted from the final best (mean per change)",

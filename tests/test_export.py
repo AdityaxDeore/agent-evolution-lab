@@ -31,13 +31,13 @@ class Export(unittest.TestCase):
                 self.assertAlmostEqual(n["fitness"] - by[n["primary"]]["fitness"], sum(s["delta"] for s in n["steps"]), places=4)
 
     def test_deterministic_and_multi_seed(self):
-        a, b = build((7, 3)), build((7, 3))
+        a, b = build((7, 3), proof_seeds=(7, 3)), build((7, 3), proof_seeds=(7, 3))
         self.assertEqual(render(a), render(b))
         self.assertEqual([s["seed"] for s in a["summary"]], [7, 3])
 
     def test_panel_fields_present(self):
         """The ablation + multi-seed panels read these keys; renaming one must fail here, not in the browser."""
-        d = build((7, 3))
+        d = build((7, 3), proof_seeds=(7, 3))
         for r in d["runs"]:
             a = r["ablation"]
             self.assertEqual(a["node"], r["best"])
@@ -50,7 +50,7 @@ class Export(unittest.TestCase):
         m = d["multiseed"]
         self.assertEqual(m["n"], 2)
         self.assertEqual([p["seed"] for p in m["per_seed"]], [7, 3])
-        for k in ("mean", "sem", "std", "min", "max"):
+        for k in ("mean", "sem", "std", "min", "max", "ci_lo", "ci_hi"):
             self.assertIn(k, m["held_gain"])
         for v in m["ablation_by_kind"].values():
             for k in ("mean_loss_held", "n", "seeds"):

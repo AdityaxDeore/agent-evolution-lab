@@ -47,6 +47,24 @@
   </div>
 </div>
 
+<section class="wrap evidence" id="evidence" aria-labelledby="h-ev">
+  <div class="ev-copy">
+    <p class="label">The result</p>
+    <h2 id="h-ev">Does the winning team beat a hand-made baseline on tasks it never trained on?</h2>
+    <div class="ev-stat"><output id="ev-gain" class="num big pos"></output><span id="ev-ci" class="num"></span></div>
+    <p id="ev-line" class="ev-line"></p>
+    <div class="ev-seeds">
+      <div class="strip2" id="ev-strip" role="group" aria-label="Held-out gain for each of the seeds. Arrow keys move between seeds."></div>
+      <div class="strip-l num"><span id="ev-lo"></span><span>one dot per seed; band = 95% interval of the mean</span><span id="ev-hi"></span></div>
+      <output id="ev-pick" class="ev-pick num" aria-live="polite"></output>
+    </div>
+  </div>
+  <div class="ev-stage-wrap">
+    <div class="stage" id="stage" aria-hidden="true"><div class="stack" id="stack"></div></div>
+    <p class="hint" id="stack-hint">Each layer is one generation of the selected run. Click a layer, or use the slider above. Scroll to fan the stack open.</p>
+  </div>
+</section>
+
 <main id="arena" class="wrap grid" tabindex="-1">
 
   <section class="card c-chart" aria-labelledby="h-chart">
